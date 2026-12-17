@@ -3,8 +3,15 @@
 declare(strict_types=1);
 
 $GLOBALS['TL_LANG']['tl_bs_page_hit_total']['path'] = 'Seite';
+$GLOBALS['TL_LANG']['tl_bs_page_hit_total']['device'] = 'Gerät';
 $GLOBALS['TL_LANG']['tl_bs_page_hit_total']['hits'] = 'Aufrufe gesamt';
 $GLOBALS['TL_LANG']['tl_bs_page_hit_total']['firstSeen'] = 'Erstmals gesehen';
+
+$GLOBALS['TL_LANG']['tl_bs_page_hit_total']['devices'] = [
+    'desktop' => 'Desktop',
+    'mobile' => 'Mobilgerät',
+    'tablet' => 'Tablet',
+];
 
 $GLOBALS['TL_LANG']['tl_bs_page_hit_total']['show'] = ['Details ansehen', 'Details zu Datensatz ID %s ansehen'];
 $GLOBALS['TL_LANG']['tl_bs_page_hit_total']['showReferrerTotal'] = ['Herkunft', 'Zur Herkunfts-Gesamtauswertung wechseln'];

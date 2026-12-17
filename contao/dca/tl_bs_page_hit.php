@@ -6,8 +6,10 @@ use Contao\DataContainer;
 use Contao\DC_Table;
 
 /**
- * Ein Datensatz = ein Pfad an einem Tag, mit Trefferzahl. Wird ausschliesslich
- * von PageHitCounter geschrieben (siehe src/Analytics) - reine Anzeige hier,
+ * Ein Datensatz = ein Pfad an einem Tag, aufgeschluesselt nach Gerätetyp, mit
+ * Trefferzahl (dieselbe Seite am selben Tag kann also bis zu drei Zeilen
+ * haben - eine pro genutztem Gerätetyp). Wird ausschliesslich von
+ * PageHitCounter geschrieben (siehe src/Analytics) - reine Anzeige hier,
  * daher kein "new"/"edit", nur "show" und "delete" zum Aufraeumen.
  */
 $GLOBALS['TL_DCA']['tl_bs_page_hit'] = [
@@ -19,7 +21,7 @@ $GLOBALS['TL_DCA']['tl_bs_page_hit'] = [
         'sql' => [
             'keys' => [
                 'id' => 'primary',
-                'day,path' => 'unique',
+                'day,path,device' => 'unique',
             ],
         ],
     ],
@@ -32,7 +34,7 @@ $GLOBALS['TL_DCA']['tl_bs_page_hit'] = [
             'defaultSearchField' => 'path',
         ],
         'label' => [
-            'fields' => ['day', 'path', 'hits'],
+            'fields' => ['day', 'path', 'device', 'hits'],
             'showColumns' => true,
         ],
         'global_operations' => [
@@ -78,6 +80,12 @@ $GLOBALS['TL_DCA']['tl_bs_page_hit'] = [
             // lang. Laengere Pfade werden beim Schreiben (PageHitCounter)
             // entsprechend gekuerzt.
             'sql' => "varchar(255) NOT NULL default ''",
+        ],
+        'device' => [
+            'label' => &$GLOBALS['TL_LANG']['tl_bs_page_hit']['device'],
+            'filter' => true,
+            'reference' => &$GLOBALS['TL_LANG']['tl_bs_page_hit']['devices'],
+            'sql' => "varchar(16) NOT NULL default ''",
         ],
         'hits' => [
             'label' => &$GLOBALS['TL_LANG']['tl_bs_page_hit']['hits'],

@@ -38,6 +38,7 @@ class AnalyticsListLabelInjector
             return [
                 $this->formatDay((int) $row['day']),
                 StringUtil::specialchars((string) $row['path']),
+                $this->deviceLabel('tl_bs_page_hit', (string) $row['device']),
                 $this->formatHits((int) $row['hits']),
             ];
         };
@@ -57,12 +58,9 @@ class AnalyticsListLabelInjector
     private function injectDevice(): void
     {
         $GLOBALS['TL_DCA']['tl_bs_page_device']['list']['label']['label_callback'] = function (array $row): array {
-            $device = (string) $row['device'];
-            $labels = $GLOBALS['TL_LANG']['tl_bs_page_device']['devices'] ?? [];
-
             return [
                 $this->formatDay((int) $row['day']),
-                $labels[$device] ?? $device,
+                $this->deviceLabel('tl_bs_page_device', (string) $row['device']),
                 $this->formatHits((int) $row['hits']),
             ];
         };
@@ -73,6 +71,7 @@ class AnalyticsListLabelInjector
         $GLOBALS['TL_DCA']['tl_bs_page_hit_total']['list']['label']['label_callback'] = function (array $row): array {
             return [
                 StringUtil::specialchars((string) $row['path']),
+                $this->deviceLabel('tl_bs_page_hit_total', (string) $row['device']),
                 $this->formatHits((int) $row['hits']),
                 $this->formatDay((int) $row['firstSeen']),
             ];
@@ -93,11 +92,8 @@ class AnalyticsListLabelInjector
     private function injectDeviceTotal(): void
     {
         $GLOBALS['TL_DCA']['tl_bs_page_device_total']['list']['label']['label_callback'] = function (array $row): array {
-            $device = (string) $row['device'];
-            $labels = $GLOBALS['TL_LANG']['tl_bs_page_device_total']['devices'] ?? [];
-
             return [
-                $labels[$device] ?? $device,
+                $this->deviceLabel('tl_bs_page_device_total', (string) $row['device']),
                 $this->formatHits((int) $row['hits']),
                 $this->formatDay((int) $row['firstSeen']),
             ];
@@ -112,5 +108,18 @@ class AnalyticsListLabelInjector
     private function formatHits(int $hits): string
     {
         return number_format($hits, 0, ',', '.');
+    }
+
+    /**
+     * Liest die "devices"-Klartextzuordnung aus der Sprachdatei DER
+     * GLEICHEN Tabelle (nicht z. B. immer tl_bs_page_device) - sonst waere
+     * das Ergebnis leer, falls die Sprachdatei der anderen Tabelle in
+     * diesem Request nie geladen wurde.
+     */
+    private function deviceLabel(string $table, string $device): string
+    {
+        $labels = $GLOBALS['TL_LANG'][$table]['devices'] ?? [];
+
+        return $labels[$device] ?? $device;
     }
 }

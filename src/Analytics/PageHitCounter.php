@@ -13,15 +13,15 @@ use Symfony\Component\HttpKernel\KernelEvents;
 
 /**
  * Zaehlt Frontend-Seitenaufrufe rein aggregiert - je einen Datensatz pro
- * Tag+Pfad (tl_bs_page_hit), Tag+Herkunfts-Domain (tl_bs_page_referrer) und
- * Tag+Gerätetyp (tl_bs_page_device) mit Trefferzahl, zusaetzlich dieselben
- * drei Dimensionen nochmal OHNE Tag als laufende Gesamtsumme
- * (tl_bs_page_hit_total/_referrer_total/_device_total - "alle Tage
- * zusammengefasst"). Keine IP, kein Cookie, keine Sitzung wird gespeichert;
- * der volle User-Agent-String und die volle Referrer-URL werden sofort auf
- * eine grobe Kategorie reduziert und nicht selbst persistiert. Dadurch
- * entstehen keine personenbezogenen Daten - eine Einwilligung ist dafuer
- * nicht noetig.
+ * Tag+Pfad+Gerätetyp (tl_bs_page_hit), Tag+Herkunfts-Domain
+ * (tl_bs_page_referrer) und Tag+Gerätetyp site-weit (tl_bs_page_device) mit
+ * Trefferzahl, zusaetzlich dieselben drei Dimensionen nochmal OHNE Tag als
+ * laufende Gesamtsumme (tl_bs_page_hit_total/_referrer_total/_device_total
+ * - "alle Tage zusammengefasst"). Keine IP, kein Cookie, keine Sitzung wird
+ * gespeichert; der volle User-Agent-String und die volle Referrer-URL
+ * werden sofort auf eine grobe Kategorie reduziert und nicht selbst
+ * persistiert. Dadurch entstehen keine personenbezogenen Daten - eine
+ * Einwilligung ist dafuer nicht noetig.
  *
  * Laeuft bewusst synchron auf kernel.response (vor dem Senden der Antwort),
  * nicht auf kernel.terminate: auf scrypticon.app (shared Hosting, SAPI
@@ -97,13 +97,14 @@ class PageHitCounter
 
         $today = strtotime('today');
         $now = time();
+        $device = $this->classifyDevice($userAgent);
 
-        $this->countPath($request, $today, $now);
+        $this->countPath($request, $device, $today, $now);
         $this->countReferrer($request, $today, $now);
-        $this->countDevice($userAgent, $today, $now);
+        $this->countDevice($device, $today, $now);
     }
 
-    private function countPath(Request $request, int $today, int $now): void
+    private function countPath(Request $request, string $device, int $today, int $now): void
     {
         // Nur der Pfad, ohne Query-String: dort koennten personenbezogene
         // Werte stehen (z. B. E-Mail in einem Formular-Redirect).
@@ -116,8 +117,8 @@ class PageHitCounter
         // Muss zur Spaltenlaenge von tl_bs_page_hit.path passen (siehe DCA).
         $path = mb_substr($path, 0, 255);
 
-        $this->upsert('tl_bs_page_hit', 'path', $path, $today, $now);
-        $this->upsertTotal('tl_bs_page_hit_total', 'path', $path, $now);
+        $this->upsert('tl_bs_page_hit', ['path' => $path, 'device' => $device], $today, $now);
+        $this->upsertTotal('tl_bs_page_hit_total', ['path' => $path, 'device' => $device], $now);
     }
 
     private function countReferrer(Request $request, int $today, int $now): void
@@ -143,57 +144,84 @@ class PageHitCounter
         }
 
         $referrerHost = mb_substr($host, 0, 255);
-        $this->upsert('tl_bs_page_referrer', 'host', $referrerHost, $today, $now);
-        $this->upsertTotal('tl_bs_page_referrer_total', 'host', $referrerHost, $now);
+        $this->upsert('tl_bs_page_referrer', ['host' => $referrerHost], $today, $now);
+        $this->upsertTotal('tl_bs_page_referrer_total', ['host' => $referrerHost], $now);
     }
 
-    private function countDevice(string $userAgentLower, int $today, int $now): void
+    private function classifyDevice(string $userAgentLower): string
     {
         if (str_contains($userAgentLower, 'ipad') || str_contains($userAgentLower, 'tablet')
             || (str_contains($userAgentLower, 'android') && !str_contains($userAgentLower, 'mobile'))
         ) {
-            $device = 'tablet';
-        } elseif (str_contains($userAgentLower, 'mobi') || str_contains($userAgentLower, 'iphone') || str_contains($userAgentLower, 'android')) {
-            $device = 'mobile';
-        } else {
-            $device = 'desktop';
+            return 'tablet';
         }
 
-        $this->upsert('tl_bs_page_device', 'device', $device, $today, $now);
-        $this->upsertTotal('tl_bs_page_device_total', 'device', $device, $now);
+        if (str_contains($userAgentLower, 'mobi') || str_contains($userAgentLower, 'iphone') || str_contains($userAgentLower, 'android')) {
+            return 'mobile';
+        }
+
+        return 'desktop';
+    }
+
+    private function countDevice(string $device, int $today, int $now): void
+    {
+        $this->upsert('tl_bs_page_device', ['device' => $device], $today, $now);
+        $this->upsertTotal('tl_bs_page_device_total', ['device' => $device], $now);
     }
 
     /**
+     * $dims sind die dimensionsbildenden Spalten (z. B. ['path'=>..., 'device'=>...]
+     * oder nur ['host'=>...]) - zusammen mit "day" bilden sie den Unique-Key der
+     * Zieltabelle (siehe jeweiliges DCA). Die Spaltennamen sind niemals
+     * Nutzereingabe (immer feste Strings aus dieser Klasse), nur die Werte
+     * werden als gebundene Parameter uebergeben.
+     *
      * :now wird zweimal gebraucht (Insert + Update) - als zwei eigene
      * Platzhalter uebergeben, da ein wiederverwendeter benannter Platzhalter
      * je nach PDO-Emulation-Einstellung nicht zuverlaessig funktioniert.
      *
-     * $column ist niemals Nutzereingabe (immer eine der drei festen
-     * Spaltennamen aus dieser Klasse) - Interpolation in die Spalten-ID ist
-     * hier unproblematisch, der Wert selbst bleibt ein gebundener Parameter.
+     * @param array<string, string> $dims
      */
-    private function upsert(string $table, string $column, string $value, int $today, int $now): void
+    private function upsert(string $table, array $dims, int $today, int $now): void
     {
+        $columns = implode(', ', array_keys($dims));
+        $placeholders = implode(', ', array_map(static fn (string $c): string => ":{$c}", array_keys($dims)));
+
+        $params = $dims;
+        $params['day'] = $today;
+        $params['nowInsert'] = $now;
+        $params['nowUpdate'] = $now;
+
         $this->connection->executeStatement(
-            "INSERT INTO {$table} (tstamp, day, {$column}, hits) VALUES (:nowInsert, :day, :value, 1)
+            "INSERT INTO {$table} (tstamp, day, {$columns}, hits) VALUES (:nowInsert, :day, {$placeholders}, 1)
              ON DUPLICATE KEY UPDATE tstamp = :nowUpdate, hits = hits + 1",
-            ['nowInsert' => $now, 'nowUpdate' => $now, 'day' => $today, 'value' => $value],
+            $params,
         );
     }
 
     /**
-     * Gegenstueck zu upsert(), aber ohne Tag-Dimension: eine Zeile pro Wert
-     * ueber die gesamte Laufzeit, fuer die "Gesamt"-Ansicht (alle Tage
-     * zusammengefasst). "firstSeen" wird nur beim allerersten Treffer
-     * gesetzt (steht nicht im ON DUPLICATE KEY UPDATE), "tstamp" ist der
-     * jeweils letzte Treffer.
+     * Gegenstueck zu upsert(), aber ohne Tag-Dimension: eine Zeile pro
+     * Werte-Kombination ueber die gesamte Laufzeit, fuer die "Gesamt"-Ansicht
+     * (alle Tage zusammengefasst). "firstSeen" wird nur beim allerersten
+     * Treffer gesetzt (steht nicht im ON DUPLICATE KEY UPDATE), "tstamp" ist
+     * der jeweils letzte Treffer.
+     *
+     * @param array<string, string> $dims
      */
-    private function upsertTotal(string $table, string $column, string $value, int $now): void
+    private function upsertTotal(string $table, array $dims, int $now): void
     {
+        $columns = implode(', ', array_keys($dims));
+        $placeholders = implode(', ', array_map(static fn (string $c): string => ":{$c}", array_keys($dims)));
+
+        $params = $dims;
+        $params['nowInsert'] = $now;
+        $params['nowFirstSeen'] = $now;
+        $params['nowUpdate'] = $now;
+
         $this->connection->executeStatement(
-            "INSERT INTO {$table} (tstamp, firstSeen, {$column}, hits) VALUES (:nowInsert, :nowFirstSeen, :value, 1)
+            "INSERT INTO {$table} (tstamp, firstSeen, {$columns}, hits) VALUES (:nowInsert, :nowFirstSeen, {$placeholders}, 1)
              ON DUPLICATE KEY UPDATE tstamp = :nowUpdate, hits = hits + 1",
-            ['nowInsert' => $now, 'nowFirstSeen' => $now, 'nowUpdate' => $now, 'value' => $value],
+            $params,
         );
     }
 }
