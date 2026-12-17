@@ -57,7 +57,12 @@ $GLOBALS['TL_DCA']['tl_bs_page_hit'] = [
         'path' => [
             'label' => &$GLOBALS['TL_LANG']['tl_bs_page_hit']['path'],
             'search' => true,
-            'sql' => "varchar(1024) NOT NULL default ''",
+            // 255 statt z. B. 1024: der Unique-Index auf (day, path) muss
+            // unter MySQLs Key-Laengenlimit (3072 Byte) bleiben - bei
+            // utf8mb4 (4 Byte/Zeichen) waere 1024 Zeichen allein schon zu
+            // lang. Laengere Pfade werden beim Schreiben (PageHitCounter)
+            // entsprechend gekuerzt.
+            'sql' => "varchar(255) NOT NULL default ''",
         ],
         'hits' => [
             'label' => &$GLOBALS['TL_LANG']['tl_bs_page_hit']['hits'],

@@ -78,6 +78,9 @@ class PageHitCounter
             $path = '/';
         }
 
+        // Muss zur Spaltenlaenge von tl_bs_page_hit.path passen (siehe DCA).
+        $path = mb_substr($path, 0, 255);
+
         $today = strtotime('today');
         $now = time();
 
