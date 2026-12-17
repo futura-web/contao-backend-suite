@@ -14,11 +14,14 @@ use Symfony\Component\HttpKernel\KernelEvents;
 /**
  * Zaehlt Frontend-Seitenaufrufe rein aggregiert - je einen Datensatz pro
  * Tag+Pfad (tl_bs_page_hit), Tag+Herkunfts-Domain (tl_bs_page_referrer) und
- * Tag+Gerätetyp (tl_bs_page_device) mit Trefferzahl. Keine IP, kein Cookie,
- * keine Sitzung wird gespeichert; der volle User-Agent-String und die volle
- * Referrer-URL werden sofort auf eine grobe Kategorie reduziert und nicht
- * selbst persistiert. Dadurch entstehen keine personenbezogenen Daten - eine
- * Einwilligung ist dafuer nicht noetig.
+ * Tag+Gerätetyp (tl_bs_page_device) mit Trefferzahl, zusaetzlich dieselben
+ * drei Dimensionen nochmal OHNE Tag als laufende Gesamtsumme
+ * (tl_bs_page_hit_total/_referrer_total/_device_total - "alle Tage
+ * zusammengefasst"). Keine IP, kein Cookie, keine Sitzung wird gespeichert;
+ * der volle User-Agent-String und die volle Referrer-URL werden sofort auf
+ * eine grobe Kategorie reduziert und nicht selbst persistiert. Dadurch
+ * entstehen keine personenbezogenen Daten - eine Einwilligung ist dafuer
+ * nicht noetig.
  *
  * Laeuft bewusst synchron auf kernel.response (vor dem Senden der Antwort),
  * nicht auf kernel.terminate: auf scrypticon.app (shared Hosting, SAPI
@@ -114,6 +117,7 @@ class PageHitCounter
         $path = mb_substr($path, 0, 255);
 
         $this->upsert('tl_bs_page_hit', 'path', $path, $today, $now);
+        $this->upsertTotal('tl_bs_page_hit_total', 'path', $path, $now);
     }
 
     private function countReferrer(Request $request, int $today, int $now): void
@@ -138,7 +142,9 @@ class PageHitCounter
             return;
         }
 
-        $this->upsert('tl_bs_page_referrer', 'host', mb_substr($host, 0, 255), $today, $now);
+        $referrerHost = mb_substr($host, 0, 255);
+        $this->upsert('tl_bs_page_referrer', 'host', $referrerHost, $today, $now);
+        $this->upsertTotal('tl_bs_page_referrer_total', 'host', $referrerHost, $now);
     }
 
     private function countDevice(string $userAgentLower, int $today, int $now): void
@@ -154,6 +160,7 @@ class PageHitCounter
         }
 
         $this->upsert('tl_bs_page_device', 'device', $device, $today, $now);
+        $this->upsertTotal('tl_bs_page_device_total', 'device', $device, $now);
     }
 
     /**
@@ -171,6 +178,22 @@ class PageHitCounter
             "INSERT INTO {$table} (tstamp, day, {$column}, hits) VALUES (:nowInsert, :day, :value, 1)
              ON DUPLICATE KEY UPDATE tstamp = :nowUpdate, hits = hits + 1",
             ['nowInsert' => $now, 'nowUpdate' => $now, 'day' => $today, 'value' => $value],
+        );
+    }
+
+    /**
+     * Gegenstueck zu upsert(), aber ohne Tag-Dimension: eine Zeile pro Wert
+     * ueber die gesamte Laufzeit, fuer die "Gesamt"-Ansicht (alle Tage
+     * zusammengefasst). "firstSeen" wird nur beim allerersten Treffer
+     * gesetzt (steht nicht im ON DUPLICATE KEY UPDATE), "tstamp" ist der
+     * jeweils letzte Treffer.
+     */
+    private function upsertTotal(string $table, string $column, string $value, int $now): void
+    {
+        $this->connection->executeStatement(
+            "INSERT INTO {$table} (tstamp, firstSeen, {$column}, hits) VALUES (:nowInsert, :nowFirstSeen, :value, 1)
+             ON DUPLICATE KEY UPDATE tstamp = :nowUpdate, hits = hits + 1",
+            ['nowInsert' => $now, 'nowFirstSeen' => $now, 'nowUpdate' => $now, 'value' => $value],
         );
     }
 }

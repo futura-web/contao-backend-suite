@@ -15,3 +15,4 @@ $GLOBALS['TL_LANG']['tl_bs_page_device']['devices'] = [
 $GLOBALS['TL_LANG']['tl_bs_page_device']['show'] = ['Details ansehen', 'Details zu Datensatz ID %s ansehen'];
 $GLOBALS['TL_LANG']['tl_bs_page_device']['showPages'] = ['Seiten', 'Zur Seiten-Auswertung wechseln'];
 $GLOBALS['TL_LANG']['tl_bs_page_device']['showReferrer'] = ['Herkunft', 'Zur Herkunfts-Auswertung wechseln'];
+$GLOBALS['TL_LANG']['tl_bs_page_device']['showTotal'] = ['Gesamt', 'Alle Tage zusammengefasst ansehen'];

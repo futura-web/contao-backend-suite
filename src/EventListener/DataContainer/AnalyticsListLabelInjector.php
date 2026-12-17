@@ -25,6 +25,9 @@ class AnalyticsListLabelInjector
             'tl_bs_page_hit' => $this->injectPageHit(),
             'tl_bs_page_referrer' => $this->injectReferrer(),
             'tl_bs_page_device' => $this->injectDevice(),
+            'tl_bs_page_hit_total' => $this->injectPageHitTotal(),
+            'tl_bs_page_referrer_total' => $this->injectReferrerTotal(),
+            'tl_bs_page_device_total' => $this->injectDeviceTotal(),
             default => null,
         };
     }
@@ -61,6 +64,42 @@ class AnalyticsListLabelInjector
                 $this->formatDay((int) $row['day']),
                 $labels[$device] ?? $device,
                 $this->formatHits((int) $row['hits']),
+            ];
+        };
+    }
+
+    private function injectPageHitTotal(): void
+    {
+        $GLOBALS['TL_DCA']['tl_bs_page_hit_total']['list']['label']['label_callback'] = function (array $row): array {
+            return [
+                StringUtil::specialchars((string) $row['path']),
+                $this->formatHits((int) $row['hits']),
+                $this->formatDay((int) $row['firstSeen']),
+            ];
+        };
+    }
+
+    private function injectReferrerTotal(): void
+    {
+        $GLOBALS['TL_DCA']['tl_bs_page_referrer_total']['list']['label']['label_callback'] = function (array $row): array {
+            return [
+                StringUtil::specialchars((string) $row['host']),
+                $this->formatHits((int) $row['hits']),
+                $this->formatDay((int) $row['firstSeen']),
+            ];
+        };
+    }
+
+    private function injectDeviceTotal(): void
+    {
+        $GLOBALS['TL_DCA']['tl_bs_page_device_total']['list']['label']['label_callback'] = function (array $row): array {
+            $device = (string) $row['device'];
+            $labels = $GLOBALS['TL_LANG']['tl_bs_page_device_total']['devices'] ?? [];
+
+            return [
+                $labels[$device] ?? $device,
+                $this->formatHits((int) $row['hits']),
+                $this->formatDay((int) $row['firstSeen']),
             ];
         };
     }

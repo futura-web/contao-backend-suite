@@ -9,3 +9,4 @@ $GLOBALS['TL_LANG']['tl_bs_page_hit']['hits'] = 'Aufrufe';
 $GLOBALS['TL_LANG']['tl_bs_page_hit']['show'] = ['Details ansehen', 'Details zu Datensatz ID %s ansehen'];
 $GLOBALS['TL_LANG']['tl_bs_page_hit']['showReferrer'] = ['Herkunft', 'Zur Herkunfts-Auswertung wechseln'];
 $GLOBALS['TL_LANG']['tl_bs_page_hit']['showDevice'] = ['Geräte', 'Zur Geräte-Auswertung wechseln'];
+$GLOBALS['TL_LANG']['tl_bs_page_hit']['showTotal'] = ['Gesamt', 'Alle Tage zusammengefasst ansehen'];

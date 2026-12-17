@@ -47,6 +47,11 @@ $GLOBALS['TL_DCA']['tl_bs_page_referrer'] = [
                 'class' => 'header_new',
                 'icon' => 'show.svg',
             ],
+            'showTotal' => [
+                'href' => 'table=tl_bs_page_referrer_total',
+                'class' => 'header_new',
+                'icon' => 'show.svg',
+            ],
             'all',
         ],
         'operations' => [
