@@ -42,6 +42,7 @@ final class UserFeatureRegistry
     public const DYNAMIC_FIELD_BUILDER = 'dynamic_field_builder';
     public const REDIRECT_WIZARD = 'redirect_wizard';
     public const MODULARIS = 'modularis';
+    public const ANALYTICS = 'analytics';
 
     private const LABELS = [
         self::STYLE_SELECTOR => 'Style-Selector (CSS-Klassen-Auswahl + BE Suite Style, Menüeintrag)',
@@ -56,6 +57,7 @@ final class UserFeatureRegistry
         self::DYNAMIC_FIELD_BUILDER => 'BE Suite Builder (Feld-Builder, Menüeintrag)',
         self::REDIRECT_WIZARD => 'BE Suite Weiterleitungen (Relaunch-Weiterleitungen, Menüeintrag)',
         self::MODULARIS => 'Modularis (Menüeintrag)',
+        self::ANALYTICS => 'BE Suite Analyse (Seitenaufrufe, Menüeintrag)',
     ];
 
     /**

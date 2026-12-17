@@ -20,4 +20,7 @@ ArrayUtil::arrayInsert($GLOBALS['BE_MOD']['design'], \count($GLOBALS['BE_MOD']['
     'redirect_wizard' => [
         'tables' => ['tl_bs_redirect_import', 'tl_bs_redirect'],
     ],
+    'analytics' => [
+        'tables' => ['tl_bs_page_hit'],
+    ],
 ]);

@@ -1,0 +1,67 @@
+<?php
+
+declare(strict_types=1);
+
+use Contao\DataContainer;
+use Contao\DC_Table;
+
+/**
+ * Ein Datensatz = ein Pfad an einem Tag, mit Trefferzahl. Wird ausschliesslich
+ * von PageHitCounter geschrieben (siehe src/Analytics) - reine Anzeige hier,
+ * daher kein "new"/"edit", nur "show" und "delete" zum Aufraeumen.
+ */
+$GLOBALS['TL_DCA']['tl_bs_page_hit'] = [
+    'config' => [
+        'dataContainer' => DC_Table::class,
+        'notEditable' => true,
+        'notCreatable' => true,
+        'enableVersioning' => false,
+        'sql' => [
+            'keys' => [
+                'id' => 'primary',
+                'day,path' => 'unique',
+            ],
+        ],
+    ],
+    'list' => [
+        'sorting' => [
+            'mode' => DataContainer::MODE_SORTED,
+            'fields' => ['day DESC', 'hits DESC'],
+            'flag' => DataContainer::SORT_DAY_DESC,
+            'panelLayout' => 'filter;search,limit',
+            'defaultSearchField' => 'path',
+        ],
+        'label' => [
+            'fields' => ['day', 'path', 'hits'],
+        ],
+        'global_operations' => [
+            'all',
+        ],
+        'operations' => [
+            'show',
+            'delete',
+        ],
+    ],
+    'fields' => [
+        'id' => [
+            'sql' => 'int(10) unsigned NOT NULL auto_increment',
+        ],
+        'tstamp' => [
+            'sql' => 'int(10) unsigned NOT NULL default 0',
+        ],
+        'day' => [
+            'label' => &$GLOBALS['TL_LANG']['tl_bs_page_hit']['day'],
+            'filter' => true,
+            'sql' => 'int(10) unsigned NOT NULL default 0',
+        ],
+        'path' => [
+            'label' => &$GLOBALS['TL_LANG']['tl_bs_page_hit']['path'],
+            'search' => true,
+            'sql' => "varchar(1024) NOT NULL default ''",
+        ],
+        'hits' => [
+            'label' => &$GLOBALS['TL_LANG']['tl_bs_page_hit']['hits'],
+            'sql' => 'int(10) unsigned NOT NULL default 0',
+        ],
+    ],
+];

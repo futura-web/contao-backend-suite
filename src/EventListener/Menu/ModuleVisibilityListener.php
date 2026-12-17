@@ -33,6 +33,7 @@ class ModuleVisibilityListener
         'dynamic_field' => UserFeatureRegistry::DYNAMIC_FIELD_BUILDER,
         'redirect_wizard' => UserFeatureRegistry::REDIRECT_WIZARD,
         'modularis_templates' => UserFeatureRegistry::MODULARIS,
+        'analytics' => UserFeatureRegistry::ANALYTICS,
     ];
 
     public function __construct(private readonly UserFeatureRegistry $features)
