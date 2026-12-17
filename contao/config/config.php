@@ -21,6 +21,6 @@ ArrayUtil::arrayInsert($GLOBALS['BE_MOD']['design'], \count($GLOBALS['BE_MOD']['
         'tables' => ['tl_bs_redirect_import', 'tl_bs_redirect'],
     ],
     'analytics' => [
-        'tables' => ['tl_bs_page_hit'],
+        'tables' => ['tl_bs_page_hit', 'tl_bs_page_referrer', 'tl_bs_page_device'],
     ],
 ]);

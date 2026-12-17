@@ -1,0 +1,77 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Futuraweb\ContaoBackendSuite\EventListener\DataContainer;
+
+use Contao\Config;
+use Contao\CoreBundle\DependencyInjection\Attribute\AsHook;
+use Contao\Date;
+use Contao\StringUtil;
+
+/**
+ * Formatiert die Listenansichten der drei Analyse-Tabellen (tl_bs_page_hit,
+ * tl_bs_page_referrer, tl_bs_page_device) lesbar: Datum nach Contaos
+ * Backend-Datumsformat statt rohem Unix-Zeitstempel, Trefferzahl mit
+ * Tausendertrennzeichen, Gerätetyp als Klartext statt Rohwert (siehe
+ * $GLOBALS['TL_LANG']['tl_bs_page_device']['devices']).
+ */
+#[AsHook('loadDataContainer')]
+class AnalyticsListLabelInjector
+{
+    public function __invoke(string $table): void
+    {
+        match ($table) {
+            'tl_bs_page_hit' => $this->injectPageHit(),
+            'tl_bs_page_referrer' => $this->injectReferrer(),
+            'tl_bs_page_device' => $this->injectDevice(),
+            default => null,
+        };
+    }
+
+    private function injectPageHit(): void
+    {
+        $GLOBALS['TL_DCA']['tl_bs_page_hit']['list']['label']['label_callback'] = function (array $row): array {
+            return [
+                $this->formatDay((int) $row['day']),
+                StringUtil::specialchars((string) $row['path']),
+                $this->formatHits((int) $row['hits']),
+            ];
+        };
+    }
+
+    private function injectReferrer(): void
+    {
+        $GLOBALS['TL_DCA']['tl_bs_page_referrer']['list']['label']['label_callback'] = function (array $row): array {
+            return [
+                $this->formatDay((int) $row['day']),
+                StringUtil::specialchars((string) $row['host']),
+                $this->formatHits((int) $row['hits']),
+            ];
+        };
+    }
+
+    private function injectDevice(): void
+    {
+        $GLOBALS['TL_DCA']['tl_bs_page_device']['list']['label']['label_callback'] = function (array $row): array {
+            $device = (string) $row['device'];
+            $labels = $GLOBALS['TL_LANG']['tl_bs_page_device']['devices'] ?? [];
+
+            return [
+                $this->formatDay((int) $row['day']),
+                $labels[$device] ?? $device,
+                $this->formatHits((int) $row['hits']),
+            ];
+        };
+    }
+
+    private function formatDay(int $day): string
+    {
+        return Date::parse(Config::get('dateFormat'), $day);
+    }
+
+    private function formatHits(int $hits): string
+    {
+        return number_format($hits, 0, ',', '.');
+    }
+}

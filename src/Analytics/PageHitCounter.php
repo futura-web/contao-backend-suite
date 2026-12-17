@@ -7,14 +7,18 @@ namespace Futuraweb\ContaoBackendSuite\Analytics;
 use Contao\CoreBundle\Routing\ScopeMatcher;
 use Doctrine\DBAL\Connection;
 use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
+use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Event\ResponseEvent;
 use Symfony\Component\HttpKernel\KernelEvents;
 
 /**
- * Zaehlt Frontend-Seitenaufrufe rein aggregiert mit: ein Datensatz pro
- * Tag+Pfad mit Trefferzahl, keine IP, kein Cookie, keine Sitzung, kein
- * User-Agent-String wird gespeichert. Dadurch entstehen keine
- * personenbezogenen Daten - eine Einwilligung ist dafuer nicht noetig.
+ * Zaehlt Frontend-Seitenaufrufe rein aggregiert - je einen Datensatz pro
+ * Tag+Pfad (tl_bs_page_hit), Tag+Herkunfts-Domain (tl_bs_page_referrer) und
+ * Tag+Gerätetyp (tl_bs_page_device) mit Trefferzahl. Keine IP, kein Cookie,
+ * keine Sitzung wird gespeichert; der volle User-Agent-String und die volle
+ * Referrer-URL werden sofort auf eine grobe Kategorie reduziert und nicht
+ * selbst persistiert. Dadurch entstehen keine personenbezogenen Daten - eine
+ * Einwilligung ist dafuer nicht noetig.
  *
  * Laeuft bewusst synchron auf kernel.response (vor dem Senden der Antwort),
  * nicht auf kernel.terminate: auf scrypticon.app (shared Hosting, SAPI
@@ -42,6 +46,10 @@ class PageHitCounter
      * angestrebt - es geht nur darum, die Zahlen nicht offensichtlich durch
      * Suchmaschinen- und Monitoring-Bots zu verfaelschen, nicht um eine
      * harte Bot-Erkennung.
+     *
+     * Hinweis fuer eigene Tests: "curl/" steht absichtlich auf der Liste -
+     * ein Verifikations-curl mit Standard-User-Agent zaehlt dadurch nicht
+     * mit, das ist kein Bug (mit `-H "User-Agent: Mozilla/5.0 ..."` testen).
      */
     private const BOT_MARKERS = [
         'bot', 'spider', 'crawl', 'slurp', 'facebookexternalhit', 'bingpreview',
@@ -84,6 +92,16 @@ class PageHitCounter
             }
         }
 
+        $today = strtotime('today');
+        $now = time();
+
+        $this->countPath($request, $today, $now);
+        $this->countReferrer($request, $today, $now);
+        $this->countDevice($userAgent, $today, $now);
+    }
+
+    private function countPath(Request $request, int $today, int $now): void
+    {
         // Nur der Pfad, ohne Query-String: dort koennten personenbezogene
         // Werte stehen (z. B. E-Mail in einem Formular-Redirect).
         $path = rawurldecode($request->getPathInfo());
@@ -95,17 +113,64 @@ class PageHitCounter
         // Muss zur Spaltenlaenge von tl_bs_page_hit.path passen (siehe DCA).
         $path = mb_substr($path, 0, 255);
 
-        $today = strtotime('today');
-        $now = time();
+        $this->upsert('tl_bs_page_hit', 'path', $path, $today, $now);
+    }
 
-        // :now wird zweimal gebraucht (Insert + Update) - als zwei eigene
-        // Platzhalter uebergeben, da ein wiederverwendeter benannter
-        // Platzhalter je nach PDO-Emulation-Einstellung nicht zuverlaessig
-        // funktioniert.
+    private function countReferrer(Request $request, int $today, int $now): void
+    {
+        $referer = $request->headers->get('Referer');
+
+        if (null === $referer || '' === $referer) {
+            return;
+        }
+
+        $host = parse_url($referer, \PHP_URL_HOST);
+
+        if (!\is_string($host) || '' === $host) {
+            return;
+        }
+
+        $host = strtolower($host);
+
+        // Navigation innerhalb der eigenen Seite ist fuer "Woher kommen
+        // Besucher" nicht interessant - nur externe Herkunft zaehlen.
+        if ($host === strtolower((string) $request->getHost())) {
+            return;
+        }
+
+        $this->upsert('tl_bs_page_referrer', 'host', mb_substr($host, 0, 255), $today, $now);
+    }
+
+    private function countDevice(string $userAgentLower, int $today, int $now): void
+    {
+        if (str_contains($userAgentLower, 'ipad') || str_contains($userAgentLower, 'tablet')
+            || (str_contains($userAgentLower, 'android') && !str_contains($userAgentLower, 'mobile'))
+        ) {
+            $device = 'tablet';
+        } elseif (str_contains($userAgentLower, 'mobi') || str_contains($userAgentLower, 'iphone') || str_contains($userAgentLower, 'android')) {
+            $device = 'mobile';
+        } else {
+            $device = 'desktop';
+        }
+
+        $this->upsert('tl_bs_page_device', 'device', $device, $today, $now);
+    }
+
+    /**
+     * :now wird zweimal gebraucht (Insert + Update) - als zwei eigene
+     * Platzhalter uebergeben, da ein wiederverwendeter benannter Platzhalter
+     * je nach PDO-Emulation-Einstellung nicht zuverlaessig funktioniert.
+     *
+     * $column ist niemals Nutzereingabe (immer eine der drei festen
+     * Spaltennamen aus dieser Klasse) - Interpolation in die Spalten-ID ist
+     * hier unproblematisch, der Wert selbst bleibt ein gebundener Parameter.
+     */
+    private function upsert(string $table, string $column, string $value, int $today, int $now): void
+    {
         $this->connection->executeStatement(
-            'INSERT INTO tl_bs_page_hit (tstamp, day, path, hits) VALUES (:nowInsert, :day, :path, 1)
-             ON DUPLICATE KEY UPDATE tstamp = :nowUpdate, hits = hits + 1',
-            ['nowInsert' => $now, 'nowUpdate' => $now, 'day' => $today, 'path' => $path],
+            "INSERT INTO {$table} (tstamp, day, {$column}, hits) VALUES (:nowInsert, :day, :value, 1)
+             ON DUPLICATE KEY UPDATE tstamp = :nowUpdate, hits = hits + 1",
+            ['nowInsert' => $now, 'nowUpdate' => $now, 'day' => $today, 'value' => $value],
         );
     }
 }

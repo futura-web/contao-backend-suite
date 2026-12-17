@@ -33,8 +33,19 @@ $GLOBALS['TL_DCA']['tl_bs_page_hit'] = [
         ],
         'label' => [
             'fields' => ['day', 'path', 'hits'],
+            'showColumns' => true,
         ],
         'global_operations' => [
+            'showReferrer' => [
+                'href' => 'table=tl_bs_page_referrer',
+                'class' => 'header_new',
+                'icon' => 'show.svg',
+            ],
+            'showDevice' => [
+                'href' => 'table=tl_bs_page_device',
+                'class' => 'header_new',
+                'icon' => 'show.svg',
+            ],
             'all',
         ],
         'operations' => [
@@ -51,7 +62,6 @@ $GLOBALS['TL_DCA']['tl_bs_page_hit'] = [
         ],
         'day' => [
             'label' => &$GLOBALS['TL_LANG']['tl_bs_page_hit']['day'],
-            'filter' => true,
             'sql' => 'int(10) unsigned NOT NULL default 0',
         ],
         'path' => [

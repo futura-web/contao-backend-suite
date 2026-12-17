@@ -7,3 +7,5 @@ $GLOBALS['TL_LANG']['tl_bs_page_hit']['path'] = 'Page';
 $GLOBALS['TL_LANG']['tl_bs_page_hit']['hits'] = 'Views';
 
 $GLOBALS['TL_LANG']['tl_bs_page_hit']['show'] = ['View details', 'View details of record ID %s'];
+$GLOBALS['TL_LANG']['tl_bs_page_hit']['showReferrer'] = ['Referrers', 'Switch to the referrer breakdown'];
+$GLOBALS['TL_LANG']['tl_bs_page_hit']['showDevice'] = ['Devices', 'Switch to the device breakdown'];
