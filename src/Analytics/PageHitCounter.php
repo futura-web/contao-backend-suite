@@ -8,7 +8,6 @@ use Contao\CoreBundle\Routing\ScopeMatcher;
 use Doctrine\DBAL\Connection;
 use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
 use Symfony\Component\HttpKernel\Event\ResponseEvent;
-use Symfony\Component\HttpKernel\Event\TerminateEvent;
 use Symfony\Component\HttpKernel\KernelEvents;
 
 /**
@@ -17,19 +16,24 @@ use Symfony\Component\HttpKernel\KernelEvents;
  * User-Agent-String wird gespeichert. Dadurch entstehen keine
  * personenbezogenen Daten - eine Einwilligung ist dafuer nicht noetig.
  *
- * Laeuft bewusst auf kernel.terminate (nach Auslieferung der Antwort an den
- * Browser), damit das Mitzaehlen die eigentliche Seite nicht verlangsamt.
+ * Laeuft bewusst synchron auf kernel.response (vor dem Senden der Antwort),
+ * nicht auf kernel.terminate: auf scrypticon.app (shared Hosting, SAPI
+ * "cgi-fcgi" ohne fastcgi_finish_request) wird der PHP-Prozess nachweislich
+ * sofort nach dem Senden der Antwort hart beendet - nicht mal
+ * register_shutdown_function lief dort noch. "Nach der Antwort weiterlaufen"
+ * ist auf solchen Hosts also grundsaetzlich nicht verlaesslich moeglich,
+ * ignore_user_abort(true) hat daran nichts geaendert. Ein simples Upsert vor
+ * dem Senden ist dafuer auf jedem Hosting gleich zuverlaessig - die winzige
+ * zusaetzliche Latenz ist fuer einen rudimentaeren Zaehler vertretbar.
  *
- * ignore_user_abort(true) (siehe prepareForPostResponseWrite()) ist dabei
- * keine Kosmetik: ohne das kann PHP-FPM das Script zwischen Antwortversand
- * und kernel.terminate abbrechen, sobald der Client die Verbindung schon
- * geschlossen hat (siehe Symfony-Doku zu "Running Code after the Response
- * has been sent") - in der Praxis (getestet auf scrypticon.app) kam
- * kernel.terminate dadurch nie an, obwohl der Listener korrekt registriert
- * war und kernel.response ganz normal feuerte.
+ * Wichtig fuer Contaos geteilten HTTP-Cache (siehe ContaoCache/Psr6Store):
+ * Bei einem Cache-HIT wird der innere Kernel gar nicht erst aufgerufen,
+ * kernel.response feuert dann nicht - ein gecachter Seitenaufruf zaehlt hier
+ * also nicht mit. Fuer einen rudimentaeren Zaehler ("wie oft wurde die Seite
+ * tatsaechlich neu ausgeliefert") ist das eine bewusst akzeptierte Grenze,
+ * keine zu behebende Macke.
  */
-#[AsEventListener(event: KernelEvents::RESPONSE, method: 'prepareForPostResponseWrite')]
-#[AsEventListener(event: KernelEvents::TERMINATE)]
+#[AsEventListener(event: KernelEvents::RESPONSE)]
 class PageHitCounter
 {
     /**
@@ -51,14 +55,7 @@ class PageHitCounter
     ) {
     }
 
-    public function prepareForPostResponseWrite(ResponseEvent $event): void
-    {
-        if ($event->isMainRequest()) {
-            ignore_user_abort(true);
-        }
-    }
-
-    public function __invoke(TerminateEvent $event): void
+    public function __invoke(ResponseEvent $event): void
     {
         if (!$event->isMainRequest()) {
             return;
