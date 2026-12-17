@@ -7,6 +7,7 @@ namespace Futuraweb\ContaoBackendSuite\Analytics;
 use Contao\CoreBundle\Routing\ScopeMatcher;
 use Doctrine\DBAL\Connection;
 use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
+use Symfony\Component\HttpKernel\Event\ResponseEvent;
 use Symfony\Component\HttpKernel\Event\TerminateEvent;
 use Symfony\Component\HttpKernel\KernelEvents;
 
@@ -18,7 +19,16 @@ use Symfony\Component\HttpKernel\KernelEvents;
  *
  * Laeuft bewusst auf kernel.terminate (nach Auslieferung der Antwort an den
  * Browser), damit das Mitzaehlen die eigentliche Seite nicht verlangsamt.
+ *
+ * ignore_user_abort(true) (siehe prepareForPostResponseWrite()) ist dabei
+ * keine Kosmetik: ohne das kann PHP-FPM das Script zwischen Antwortversand
+ * und kernel.terminate abbrechen, sobald der Client die Verbindung schon
+ * geschlossen hat (siehe Symfony-Doku zu "Running Code after the Response
+ * has been sent") - in der Praxis (getestet auf scrypticon.app) kam
+ * kernel.terminate dadurch nie an, obwohl der Listener korrekt registriert
+ * war und kernel.response ganz normal feuerte.
  */
+#[AsEventListener(event: KernelEvents::RESPONSE, method: 'prepareForPostResponseWrite')]
 #[AsEventListener(event: KernelEvents::TERMINATE)]
 class PageHitCounter
 {
@@ -39,6 +49,13 @@ class PageHitCounter
         private readonly ScopeMatcher $scopeMatcher,
         private readonly Connection $connection,
     ) {
+    }
+
+    public function prepareForPostResponseWrite(ResponseEvent $event): void
+    {
+        if ($event->isMainRequest()) {
+            ignore_user_abort(true);
+        }
     }
 
     public function __invoke(TerminateEvent $event): void
