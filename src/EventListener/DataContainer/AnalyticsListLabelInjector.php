@@ -61,7 +61,7 @@ class AnalyticsListLabelInjector
         $GLOBALS['TL_DCA']['tl_bs_page_hit']['list']['label']['label_callback'] = function (array $row): array {
             return [
                 StringUtil::specialchars((string) $row['path']),
-                $this->referrerLabel('tl_bs_page_hit', (string) $row['referrer']),
+                $this->referrerLabel((string) $row['referrer']),
                 $this->deviceLabel('tl_bs_page_hit', (string) $row['device']),
                 $this->formatHits((int) $row['hits']),
             ];
@@ -93,7 +93,7 @@ class AnalyticsListLabelInjector
         $GLOBALS['TL_DCA']['tl_bs_page_hit_total']['list']['label']['label_callback'] = function (array $row): array {
             return [
                 StringUtil::specialchars((string) $row['path']),
-                $this->referrerLabel('tl_bs_page_hit_total', (string) $row['referrer']),
+                $this->referrerLabel((string) $row['referrer']),
                 $this->deviceLabel('tl_bs_page_hit_total', (string) $row['device']),
                 $this->formatHits((int) $row['hits']),
                 $this->formatDay((int) $row['firstSeen']),
@@ -148,12 +148,12 @@ class AnalyticsListLabelInjector
 
     /**
      * "" (kein externer Referrer - direkter Aufruf oder interne Navigation)
-     * wird als "Direkt" angezeigt statt als leere Zelle.
+     * wird als "-" angezeigt statt als leere Zelle.
      */
-    private function referrerLabel(string $table, string $referrer): string
+    private function referrerLabel(string $referrer): string
     {
         if ('' === $referrer) {
-            return (string) ($GLOBALS['TL_LANG'][$table]['direct'] ?? 'Direkt');
+            return '-';
         }
 
         return StringUtil::specialchars($referrer);

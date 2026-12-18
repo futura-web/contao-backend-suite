@@ -38,19 +38,14 @@ $GLOBALS['TL_DCA']['tl_bs_page_day'] = [
             'showColumns' => true,
         ],
         'operations' => [
+            // Unsichtbar (siehe day-row-click.js) - liefert nur die Ziel-URL,
+            // mit der die ganze Zeile per Klick in die Seiten-Auswertung
+            // dieses Tages springt. Herkunft/Geräte sind von dort per
+            // Umschalt-Button erreichbar (siehe tl_bs_page_hit), eigene
+            // Icons dafür hier wären nur Redundanz.
             'showPages' => [
                 'href' => 'table=tl_bs_page_hit',
-                'class' => 'header_new',
-                'icon' => 'show.svg',
-            ],
-            'showReferrer' => [
-                'href' => 'table=tl_bs_page_referrer',
-                'class' => 'header_new',
-                'icon' => 'show.svg',
-            ],
-            'showDevice' => [
-                'href' => 'table=tl_bs_page_device',
-                'class' => 'header_new',
+                'class' => 'bs-day-row-link',
                 'icon' => 'show.svg',
             ],
             'delete',

@@ -1,0 +1,5 @@
+/* Das Icon selbst liefert nur die Ziel-URL fuer day-row-click.js und soll
+   nicht sichtbar sein - die ganze Zeile ist per Klick erreichbar. */
+a.bs-day-row-link {
+    display: none;
+}
