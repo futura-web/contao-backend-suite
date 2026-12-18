@@ -53,7 +53,6 @@ $GLOBALS['TL_DCA']['tl_bs_page_device_total'] = [
             'all',
         ],
         'operations' => [
-            'show',
             'delete',
         ],
     ],

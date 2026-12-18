@@ -13,11 +13,12 @@ use Symfony\Component\HttpKernel\KernelEvents;
 
 /**
  * Zaehlt Frontend-Seitenaufrufe rein aggregiert - je einen Datensatz pro
- * Tag+Pfad+Gerätetyp (tl_bs_page_hit), Tag+Herkunfts-Domain
- * (tl_bs_page_referrer) und Tag+Gerätetyp site-weit (tl_bs_page_device) mit
- * Trefferzahl, zusaetzlich dieselben drei Dimensionen nochmal OHNE Tag als
- * laufende Gesamtsumme (tl_bs_page_hit_total/_referrer_total/_device_total
- * - "alle Tage zusammengefasst"). Keine IP, kein Cookie, keine Sitzung wird
+ * Tag+Pfad+Herkunfts-Domain+Gerätetyp (tl_bs_page_hit), Tag+Herkunfts-Domain
+ * site-weit (tl_bs_page_referrer) und Tag+Gerätetyp site-weit
+ * (tl_bs_page_device) mit Trefferzahl, zusaetzlich dieselben drei Dimensionen
+ * nochmal OHNE Tag als laufende Gesamtsumme
+ * (tl_bs_page_hit_total/_referrer_total/_device_total - "alle Tage
+ * zusammengefasst"). Keine IP, kein Cookie, keine Sitzung wird
  * gespeichert; der volle User-Agent-String und die volle Referrer-URL
  * werden sofort auf eine grobe Kategorie reduziert und nicht selbst
  * persistiert. Dadurch entstehen keine personenbezogenen Daten - eine
@@ -98,13 +99,14 @@ class PageHitCounter
         $today = strtotime('today');
         $now = time();
         $device = $this->classifyDevice($userAgent);
+        $referrerHost = $this->extractExternalReferrerHost($request);
 
-        $this->countPath($request, $device, $today, $now);
-        $this->countReferrer($request, $today, $now);
+        $this->countPath($request, $device, $referrerHost, $today, $now);
+        $this->countReferrer($referrerHost, $today, $now);
         $this->countDevice($device, $today, $now);
     }
 
-    private function countPath(Request $request, string $device, int $today, int $now): void
+    private function countPath(Request $request, string $device, string $referrerHost, int $today, int $now): void
     {
         // Nur der Pfad, ohne Query-String: dort koennten personenbezogene
         // Werte stehen (z. B. E-Mail in einem Formular-Redirect).
@@ -117,22 +119,28 @@ class PageHitCounter
         // Muss zur Spaltenlaenge von tl_bs_page_hit.path passen (siehe DCA).
         $path = mb_substr($path, 0, 255);
 
-        $this->upsert('tl_bs_page_hit', ['path' => $path, 'device' => $device], $today, $now);
-        $this->upsertTotal('tl_bs_page_hit_total', ['path' => $path, 'device' => $device], $now);
+        $dims = ['path' => $path, 'referrer' => $referrerHost, 'device' => $device];
+        $this->upsert('tl_bs_page_hit', $dims, $today, $now);
+        $this->upsertTotal('tl_bs_page_hit_total', $dims, $now);
     }
 
-    private function countReferrer(Request $request, int $today, int $now): void
+    /**
+     * Liefert die externe Herkunfts-Domain in Kleinschreibung, oder "" bei
+     * fehlendem/interner Navigation (gilt dann als "direkt" - siehe
+     * $GLOBALS['TL_LANG']['tl_bs_page_hit']['direct'] in der Listenanzeige).
+     */
+    private function extractExternalReferrerHost(Request $request): string
     {
         $referer = $request->headers->get('Referer');
 
         if (null === $referer || '' === $referer) {
-            return;
+            return '';
         }
 
         $host = parse_url($referer, \PHP_URL_HOST);
 
         if (!\is_string($host) || '' === $host) {
-            return;
+            return '';
         }
 
         $host = strtolower($host);
@@ -140,10 +148,18 @@ class PageHitCounter
         // Navigation innerhalb der eigenen Seite ist fuer "Woher kommen
         // Besucher" nicht interessant - nur externe Herkunft zaehlen.
         if ($host === strtolower((string) $request->getHost())) {
+            return '';
+        }
+
+        return mb_substr($host, 0, 255);
+    }
+
+    private function countReferrer(string $referrerHost, int $today, int $now): void
+    {
+        if ('' === $referrerHost) {
             return;
         }
 
-        $referrerHost = mb_substr($host, 0, 255);
         $this->upsert('tl_bs_page_referrer', ['host' => $referrerHost], $today, $now);
         $this->upsertTotal('tl_bs_page_referrer_total', ['host' => $referrerHost], $now);
     }

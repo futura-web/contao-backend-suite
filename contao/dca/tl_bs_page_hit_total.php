@@ -7,9 +7,10 @@ use Contao\DC_Table;
 
 /**
  * Gegenstueck zu tl_bs_page_hit, aber ohne Tag-Dimension: ein Datensatz pro
- * Pfad+Gerätetyp ueber die gesamte Laufzeit ("alle Tage zusammengefasst").
- * Wird ausschliesslich von PageHitCounter geschrieben (siehe src/Analytics)
- * - reine Anzeige hier, daher kein "new"/"edit", nur "show" und "delete".
+ * Pfad+Herkunft+Gerätetyp ueber die gesamte Laufzeit ("alle Tage
+ * zusammengefasst"). Wird ausschliesslich von PageHitCounter geschrieben
+ * (siehe src/Analytics) - reine Anzeige hier, daher kein "new"/"edit"/"show",
+ * nur "delete".
  */
 $GLOBALS['TL_DCA']['tl_bs_page_hit_total'] = [
     'config' => [
@@ -20,7 +21,7 @@ $GLOBALS['TL_DCA']['tl_bs_page_hit_total'] = [
         'sql' => [
             'keys' => [
                 'id' => 'primary',
-                'path,device' => 'unique',
+                'path,referrer,device' => 'unique',
             ],
         ],
     ],
@@ -32,7 +33,7 @@ $GLOBALS['TL_DCA']['tl_bs_page_hit_total'] = [
             'defaultSearchField' => 'path',
         ],
         'label' => [
-            'fields' => ['path', 'device', 'hits', 'firstSeen'],
+            'fields' => ['path', 'referrer', 'device', 'hits', 'firstSeen'],
             'showColumns' => true,
         ],
         'global_operations' => [
@@ -54,7 +55,6 @@ $GLOBALS['TL_DCA']['tl_bs_page_hit_total'] = [
             'all',
         ],
         'operations' => [
-            'show',
             'delete',
         ],
     ],
@@ -72,6 +72,12 @@ $GLOBALS['TL_DCA']['tl_bs_page_hit_total'] = [
         'path' => [
             'label' => &$GLOBALS['TL_LANG']['tl_bs_page_hit_total']['path'],
             'search' => true,
+            'sql' => "varchar(255) NOT NULL default ''",
+        ],
+        'referrer' => [
+            'label' => &$GLOBALS['TL_LANG']['tl_bs_page_hit_total']['referrer'],
+            'search' => true,
+            'filter' => true,
             'sql' => "varchar(255) NOT NULL default ''",
         ],
         'device' => [

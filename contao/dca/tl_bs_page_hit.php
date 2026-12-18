@@ -6,11 +6,13 @@ use Contao\DataContainer;
 use Contao\DC_Table;
 
 /**
- * Ein Datensatz = ein Pfad an einem Tag, aufgeschluesselt nach Gerätetyp, mit
- * Trefferzahl (dieselbe Seite am selben Tag kann also bis zu drei Zeilen
- * haben - eine pro genutztem Gerätetyp). Wird ausschliesslich von
- * PageHitCounter geschrieben (siehe src/Analytics) - reine Anzeige hier,
- * daher kein "new"/"edit", nur "show" und "delete" zum Aufraeumen.
+ * Ein Datensatz = ein Pfad an einem Tag, aufgeschluesselt nach
+ * Herkunfts-Domain und Gerätetyp, mit Trefferzahl (dieselbe Seite am
+ * selben Tag kann also mehrere Zeilen haben - eine pro Kombination aus
+ * Herkunft und Gerätetyp). Wird ausschliesslich von PageHitCounter
+ * geschrieben (siehe src/Analytics) - reine Anzeige hier, daher kein
+ * "new"/"edit"/"show" (alles Relevante steht schon in der Zeile), nur
+ * "delete" zum Aufraeumen.
  */
 $GLOBALS['TL_DCA']['tl_bs_page_hit'] = [
     'config' => [
@@ -21,7 +23,7 @@ $GLOBALS['TL_DCA']['tl_bs_page_hit'] = [
         'sql' => [
             'keys' => [
                 'id' => 'primary',
-                'day,path,device' => 'unique',
+                'day,path,referrer,device' => 'unique',
             ],
         ],
     ],
@@ -34,7 +36,7 @@ $GLOBALS['TL_DCA']['tl_bs_page_hit'] = [
             'defaultSearchField' => 'path',
         ],
         'label' => [
-            'fields' => ['day', 'path', 'device', 'hits'],
+            'fields' => ['day', 'path', 'referrer', 'device', 'hits'],
             'showColumns' => true,
         ],
         'global_operations' => [
@@ -56,7 +58,6 @@ $GLOBALS['TL_DCA']['tl_bs_page_hit'] = [
             'all',
         ],
         'operations' => [
-            'show',
             'delete',
         ],
     ],
@@ -74,11 +75,19 @@ $GLOBALS['TL_DCA']['tl_bs_page_hit'] = [
         'path' => [
             'label' => &$GLOBALS['TL_LANG']['tl_bs_page_hit']['path'],
             'search' => true,
-            // 255 statt z. B. 1024: der Unique-Index auf (day, path) muss
-            // unter MySQLs Key-Laengenlimit (3072 Byte) bleiben - bei
-            // utf8mb4 (4 Byte/Zeichen) waere 1024 Zeichen allein schon zu
-            // lang. Laengere Pfade werden beim Schreiben (PageHitCounter)
-            // entsprechend gekuerzt.
+            // 255 statt z. B. 1024: der Unique-Index auf (day, path,
+            // referrer, device) muss unter MySQLs Key-Laengenlimit
+            // (3072 Byte) bleiben - bei utf8mb4 (4 Byte/Zeichen) waere
+            // 1024 Zeichen allein schon zu lang. Laengere Pfade werden
+            // beim Schreiben (PageHitCounter) entsprechend gekuerzt.
+            'sql' => "varchar(255) NOT NULL default ''",
+        ],
+        'referrer' => [
+            'label' => &$GLOBALS['TL_LANG']['tl_bs_page_hit']['referrer'],
+            'search' => true,
+            'filter' => true,
+            // "" (kein/interner Referrer) wird in der Liste als "Direkt"
+            // angezeigt, siehe AnalyticsListLabelInjector.
             'sql' => "varchar(255) NOT NULL default ''",
         ],
         'device' => [
