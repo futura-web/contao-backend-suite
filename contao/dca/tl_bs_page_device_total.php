@@ -46,7 +46,7 @@ $GLOBALS['TL_DCA']['tl_bs_page_device_total'] = [
                 'icon' => 'show.svg',
             ],
             'showDaily' => [
-                'href' => 'table=tl_bs_page_device',
+                'href' => 'table=tl_bs_page_day',
                 'class' => 'header_new',
                 'icon' => 'show.svg',
             ],

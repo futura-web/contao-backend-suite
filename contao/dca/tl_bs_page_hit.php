@@ -9,34 +9,35 @@ use Contao\DC_Table;
  * Ein Datensatz = ein Pfad an einem Tag, aufgeschluesselt nach
  * Herkunfts-Domain und Gerätetyp, mit Trefferzahl (dieselbe Seite am
  * selben Tag kann also mehrere Zeilen haben - eine pro Kombination aus
- * Herkunft und Gerätetyp). Wird ausschliesslich von PageHitCounter
- * geschrieben (siehe src/Analytics) - reine Anzeige hier, daher kein
- * "new"/"edit"/"show" (alles Relevante steht schon in der Zeile), nur
- * "delete" zum Aufraeumen.
+ * Herkunft und Gerätetyp). Haengt als Kindtabelle an tl_bs_page_day (ein
+ * Tag = ein Elterndatensatz) - "pid" ist der Tages-Zeitstempel. Wird
+ * ausschliesslich von PageHitCounter geschrieben (siehe src/Analytics) -
+ * reine Anzeige hier, daher kein "new"/"edit"/"show" (alles Relevante steht
+ * schon in der Zeile), nur "delete" zum Aufraeumen.
  */
 $GLOBALS['TL_DCA']['tl_bs_page_hit'] = [
     'config' => [
         'dataContainer' => DC_Table::class,
+        'ptable' => 'tl_bs_page_day',
         'notEditable' => true,
         'notCreatable' => true,
         'enableVersioning' => false,
         'sql' => [
             'keys' => [
                 'id' => 'primary',
-                'day,path,referrer,device' => 'unique',
+                'pid,path,referrer,device' => 'unique',
             ],
         ],
     ],
     'list' => [
         'sorting' => [
             'mode' => DataContainer::MODE_SORTED,
-            'fields' => ['day DESC', 'hits DESC'],
-            'flag' => DataContainer::SORT_DAY_DESC,
+            'fields' => ['hits DESC'],
             'panelLayout' => 'filter;search,limit',
             'defaultSearchField' => 'path',
         ],
         'label' => [
-            'fields' => ['day', 'path', 'referrer', 'device', 'hits'],
+            'fields' => ['path', 'referrer', 'device', 'hits'],
             'showColumns' => true,
         ],
         'global_operations' => [
@@ -68,14 +69,15 @@ $GLOBALS['TL_DCA']['tl_bs_page_hit'] = [
         'tstamp' => [
             'sql' => 'int(10) unsigned NOT NULL default 0',
         ],
-        'day' => [
-            'label' => &$GLOBALS['TL_LANG']['tl_bs_page_hit']['day'],
+        'pid' => [
+            'foreignKey' => 'tl_bs_page_day.id',
             'sql' => 'int(10) unsigned NOT NULL default 0',
+            'relation' => ['type' => 'belongsTo', 'load' => 'lazy'],
         ],
         'path' => [
             'label' => &$GLOBALS['TL_LANG']['tl_bs_page_hit']['path'],
             'search' => true,
-            // 255 statt z. B. 1024: der Unique-Index auf (day, path,
+            // 255 statt z. B. 1024: der Unique-Index auf (pid, path,
             // referrer, device) muss unter MySQLs Key-Laengenlimit
             // (3072 Byte) bleiben - bei utf8mb4 (4 Byte/Zeichen) waere
             // 1024 Zeichen allein schon zu lang. Laengere Pfade werden

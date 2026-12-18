@@ -48,7 +48,7 @@ $GLOBALS['TL_DCA']['tl_bs_page_hit_total'] = [
                 'icon' => 'show.svg',
             ],
             'showDaily' => [
-                'href' => 'table=tl_bs_page_hit',
+                'href' => 'table=tl_bs_page_day',
                 'class' => 'header_new',
                 'icon' => 'show.svg',
             ],

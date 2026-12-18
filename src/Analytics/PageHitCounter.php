@@ -15,10 +15,12 @@ use Symfony\Component\HttpKernel\KernelEvents;
  * Zaehlt Frontend-Seitenaufrufe rein aggregiert - je einen Datensatz pro
  * Tag+Pfad+Herkunfts-Domain+Gerätetyp (tl_bs_page_hit), Tag+Herkunfts-Domain
  * site-weit (tl_bs_page_referrer) und Tag+Gerätetyp site-weit
- * (tl_bs_page_device) mit Trefferzahl, zusaetzlich dieselben drei Dimensionen
- * nochmal OHNE Tag als laufende Gesamtsumme
- * (tl_bs_page_hit_total/_referrer_total/_device_total - "alle Tage
- * zusammengefasst"). Keine IP, kein Cookie, keine Sitzung wird
+ * (tl_bs_page_device) mit Trefferzahl. Alle drei haengen als Kindtabelle an
+ * tl_bs_page_day (ein Datensatz pro Tag mit Gesamttrefferzahl) - im Backend
+ * zeigt man erst die Tagesliste, Klick auf einen Tag filtert auf dessen
+ * Zeilen. Zusaetzlich dieselben drei Dimensionen nochmal OHNE Tag als
+ * laufende Gesamtsumme (tl_bs_page_hit_total/_referrer_total/_device_total
+ * - "alle Tage zusammengefasst"). Keine IP, kein Cookie, keine Sitzung wird
  * gespeichert; der volle User-Agent-String und die volle Referrer-URL
  * werden sofort auf eine grobe Kategorie reduziert und nicht selbst
  * persistiert. Dadurch entstehen keine personenbezogenen Daten - eine
@@ -101,9 +103,26 @@ class PageHitCounter
         $device = $this->classifyDevice($userAgent);
         $referrerHost = $this->extractExternalReferrerHost($request);
 
+        $this->ensureDay($today, $now);
         $this->countPath($request, $device, $referrerHost, $today, $now);
         $this->countReferrer($referrerHost, $today, $now);
         $this->countDevice($device, $today, $now);
+    }
+
+    /**
+     * tl_bs_page_day ist die gemeinsame Elterntabelle der drei
+     * Tages-Auswertungen (ctable in deren DCA) - "id" ist bewusst nicht
+     * auto_increment, sondern der Tages-Zeitstempel selbst, damit kein
+     * zusaetzlicher Lookup noetig ist, um die "pid" fuer die Kindzeilen zu
+     * kennen.
+     */
+    private function ensureDay(int $today, int $now): void
+    {
+        $this->connection->executeStatement(
+            'INSERT INTO tl_bs_page_day (id, tstamp, hits) VALUES (:today, :nowInsert, 1)
+             ON DUPLICATE KEY UPDATE tstamp = :nowUpdate, hits = hits + 1',
+            ['today' => $today, 'nowInsert' => $now, 'nowUpdate' => $now],
+        );
     }
 
     private function countPath(Request $request, string $device, string $referrerHost, int $today, int $now): void
@@ -119,9 +138,8 @@ class PageHitCounter
         // Muss zur Spaltenlaenge von tl_bs_page_hit.path passen (siehe DCA).
         $path = mb_substr($path, 0, 255);
 
-        $dims = ['path' => $path, 'referrer' => $referrerHost, 'device' => $device];
-        $this->upsert('tl_bs_page_hit', $dims, $today, $now);
-        $this->upsertTotal('tl_bs_page_hit_total', $dims, $now);
+        $this->upsert('tl_bs_page_hit', ['pid' => $today, 'path' => $path, 'referrer' => $referrerHost, 'device' => $device], $now);
+        $this->upsertTotal('tl_bs_page_hit_total', ['path' => $path, 'referrer' => $referrerHost, 'device' => $device], $now);
     }
 
     /**
@@ -160,7 +178,7 @@ class PageHitCounter
             return;
         }
 
-        $this->upsert('tl_bs_page_referrer', ['host' => $referrerHost], $today, $now);
+        $this->upsert('tl_bs_page_referrer', ['pid' => $today, 'host' => $referrerHost], $now);
         $this->upsertTotal('tl_bs_page_referrer_total', ['host' => $referrerHost], $now);
     }
 
@@ -181,35 +199,34 @@ class PageHitCounter
 
     private function countDevice(string $device, int $today, int $now): void
     {
-        $this->upsert('tl_bs_page_device', ['device' => $device], $today, $now);
+        $this->upsert('tl_bs_page_device', ['pid' => $today, 'device' => $device], $now);
         $this->upsertTotal('tl_bs_page_device_total', ['device' => $device], $now);
     }
 
     /**
-     * $dims sind die dimensionsbildenden Spalten (z. B. ['path'=>..., 'device'=>...]
-     * oder nur ['host'=>...]) - zusammen mit "day" bilden sie den Unique-Key der
-     * Zieltabelle (siehe jeweiliges DCA). Die Spaltennamen sind niemals
-     * Nutzereingabe (immer feste Strings aus dieser Klasse), nur die Werte
-     * werden als gebundene Parameter uebergeben.
+     * $dims sind die dimensionsbildenden Spalten (z. B. ['pid'=>..., 'path'=>...,
+     * 'device'=>...]) - zusammen bilden sie den Unique-Key der Zieltabelle
+     * (siehe jeweiliges DCA). Die Spaltennamen sind niemals Nutzereingabe
+     * (immer feste Strings aus dieser Klasse), nur die Werte werden als
+     * gebundene Parameter uebergeben.
      *
      * :now wird zweimal gebraucht (Insert + Update) - als zwei eigene
      * Platzhalter uebergeben, da ein wiederverwendeter benannter Platzhalter
      * je nach PDO-Emulation-Einstellung nicht zuverlaessig funktioniert.
      *
-     * @param array<string, string> $dims
+     * @param array<string, int|string> $dims
      */
-    private function upsert(string $table, array $dims, int $today, int $now): void
+    private function upsert(string $table, array $dims, int $now): void
     {
         $columns = implode(', ', array_keys($dims));
         $placeholders = implode(', ', array_map(static fn (string $c): string => ":{$c}", array_keys($dims)));
 
         $params = $dims;
-        $params['day'] = $today;
         $params['nowInsert'] = $now;
         $params['nowUpdate'] = $now;
 
         $this->connection->executeStatement(
-            "INSERT INTO {$table} (tstamp, day, {$columns}, hits) VALUES (:nowInsert, :day, {$placeholders}, 1)
+            "INSERT INTO {$table} (tstamp, {$columns}, hits) VALUES (:nowInsert, {$placeholders}, 1)
              ON DUPLICATE KEY UPDATE tstamp = :nowUpdate, hits = hits + 1",
             $params,
         );

@@ -8,20 +8,26 @@ use Contao\Config;
 use Contao\CoreBundle\DependencyInjection\Attribute\AsHook;
 use Contao\Date;
 use Contao\StringUtil;
+use Doctrine\DBAL\Connection;
 
 /**
- * Formatiert die Listenansichten der drei Analyse-Tabellen (tl_bs_page_hit,
- * tl_bs_page_referrer, tl_bs_page_device) lesbar: Datum nach Contaos
- * Backend-Datumsformat statt rohem Unix-Zeitstempel, Trefferzahl mit
+ * Formatiert die Listenansichten der Analyse-Tabellen lesbar: Datum nach
+ * Contaos Backend-Datumsformat statt rohem Unix-Zeitstempel, Trefferzahl mit
  * Tausendertrennzeichen, Gerätetyp als Klartext statt Rohwert (siehe
- * $GLOBALS['TL_LANG']['tl_bs_page_device']['devices']).
+ * $GLOBALS['TL_LANG']['<table>']['devices']), Herkunft ohne externen
+ * Referrer als "Direkt" statt leer.
  */
 #[AsHook('loadDataContainer')]
 class AnalyticsListLabelInjector
 {
+    public function __construct(private readonly Connection $connection)
+    {
+    }
+
     public function __invoke(string $table): void
     {
         match ($table) {
+            'tl_bs_page_day' => $this->injectPageDay(),
             'tl_bs_page_hit' => $this->injectPageHit(),
             'tl_bs_page_referrer' => $this->injectReferrer(),
             'tl_bs_page_device' => $this->injectDevice(),
@@ -32,11 +38,28 @@ class AnalyticsListLabelInjector
         };
     }
 
+    private function injectPageDay(): void
+    {
+        $GLOBALS['TL_DCA']['tl_bs_page_day']['list']['label']['label_callback'] = function (array $row): array {
+            $day = (int) $row['id'];
+
+            $referrerCount = (int) $this->connection->fetchOne(
+                'SELECT COUNT(DISTINCT host) FROM tl_bs_page_referrer WHERE pid = :pid',
+                ['pid' => $day],
+            );
+
+            return [
+                $this->formatDay($day),
+                $this->formatHits((int) $row['hits']),
+                $this->formatHits($referrerCount),
+            ];
+        };
+    }
+
     private function injectPageHit(): void
     {
         $GLOBALS['TL_DCA']['tl_bs_page_hit']['list']['label']['label_callback'] = function (array $row): array {
             return [
-                $this->formatDay((int) $row['day']),
                 StringUtil::specialchars((string) $row['path']),
                 $this->referrerLabel('tl_bs_page_hit', (string) $row['referrer']),
                 $this->deviceLabel('tl_bs_page_hit', (string) $row['device']),
@@ -49,7 +72,6 @@ class AnalyticsListLabelInjector
     {
         $GLOBALS['TL_DCA']['tl_bs_page_referrer']['list']['label']['label_callback'] = function (array $row): array {
             return [
-                $this->formatDay((int) $row['day']),
                 StringUtil::specialchars((string) $row['host']),
                 $this->formatHits((int) $row['hits']),
             ];
@@ -60,7 +82,6 @@ class AnalyticsListLabelInjector
     {
         $GLOBALS['TL_DCA']['tl_bs_page_device']['list']['label']['label_callback'] = function (array $row): array {
             return [
-                $this->formatDay((int) $row['day']),
                 $this->deviceLabel('tl_bs_page_device', (string) $row['device']),
                 $this->formatHits((int) $row['hits']),
             ];

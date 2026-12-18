@@ -21,7 +21,11 @@ ArrayUtil::arrayInsert($GLOBALS['BE_MOD']['design'], \count($GLOBALS['BE_MOD']['
         'tables' => ['tl_bs_redirect_import', 'tl_bs_redirect'],
     ],
     'analytics' => [
+        // tl_bs_page_day steht bewusst zuerst: das ist die Einstiegsliste
+        // (eine Zeile pro Tag), von der aus man in Seiten/Herkunft/Geräte
+        // dieses Tages reinklickt (ctable, siehe dessen DCA).
         'tables' => [
+            'tl_bs_page_day',
             'tl_bs_page_hit', 'tl_bs_page_referrer', 'tl_bs_page_device',
             'tl_bs_page_hit_total', 'tl_bs_page_referrer_total', 'tl_bs_page_device_total',
         ],
